@@ -1,0 +1,155 @@
+using System;
+using MySql.Data.MySqlClient;
+
+class Program
+{
+    static string connectionString = "server=localhost;database=estoque;user=root;password=SuaSenha;";
+
+    static void Main()
+    {
+        int opcao;
+        do
+        {
+            Console.WriteLine("\n--- CONTROLE DE ESTOQUE ---");
+            Console.WriteLine("1 - Cadastrar novo produto");
+            Console.WriteLine("2 - Listar produtos");
+            Console.WriteLine("3 - Incrementar quantidade");
+            Console.WriteLine("4 - Decrementar quantidade");
+            Console.WriteLine("0 - Sair");
+            Console.Write("Escolha: ");
+            opcao = int.Parse(Console.ReadLine());
+
+            switch (opcao)
+            {
+                case 1:
+                    CadastrarProduto();
+                    break;
+                case 2:
+                    ListarProdutos();
+                    break;
+                case 3:
+                    IncrementarQuantidade();
+                    break;
+                case 4:
+                    DecrementarQuantidade();
+                    break;
+            }
+
+        } while (opcao != 0);
+    }
+
+    static void CadastrarProduto()
+    {
+        Console.Write("Nome: ");
+        string nome = Console.ReadLine();
+
+        Console.Write("Preço: ");
+        decimal preco = decimal.Parse(Console.ReadLine());
+
+        Console.Write("Quantidade inicial: ");
+        int quantidade = int.Parse(Console.ReadLine());
+
+        using (var conn = new MySqlConnection(connectionString))
+        {
+            conn.Open();
+            string sql = "INSERT INTO produto (nome, preco, quantidade) VALUES (@nome, @preco, @quantidade)";
+            using (var cmd = new MySqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@nome", nome);
+                cmd.Parameters.AddWithValue("@preco", preco);
+                cmd.Parameters.AddWithValue("@quantidade", quantidade);
+                cmd.ExecuteNonQuery();
+            }
+        }
+        Console.WriteLine("Produto cadastrado com sucesso!");
+    }
+
+    static void ListarProdutos()
+    {
+        using (var conn = new MySqlConnection(connectionString))
+        {
+            conn.Open();
+            string sql = "SELECT * FROM produto";
+            using (var cmd = new MySqlCommand(sql, conn))
+            using (var reader = cmd.ExecuteReader())
+            {
+                Console.WriteLine("\n--- PRODUTOS CADASTRADOS ---");
+                while (reader.Read())
+                {
+                    Console.WriteLine($"ID: {reader["id_produto"]}, Nome: {reader["nome"]}, Preço: {reader["preco"]}, Quantidade: {reader["quantidade"]}");
+                }
+            }
+        }
+    }
+
+    static void IncrementarQuantidade()
+    {
+        Console.Write("Informe o ID do produto: ");
+        int id = int.Parse(Console.ReadLine());
+
+        Console.Write("Quantidade a adicionar: ");
+        int qte = int.Parse(Console.ReadLine());
+
+        using (var conn = new MySqlConnection(connectionString))
+        {
+            conn.Open();
+            string sql = "UPDATE produto SET quantidade = quantidade + @qte WHERE id_produto = @id";
+            using (var cmd = new MySqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@qte", qte);
+                cmd.Parameters.AddWithValue("@id", id);
+                int rows = cmd.ExecuteNonQuery();
+
+                if (rows > 0)
+                    Console.WriteLine("Quantidade atualizada!");
+                else
+                    Console.WriteLine("Produto não encontrado!");
+            }
+        }
+    }
+
+    static void DecrementarQuantidade()
+    {
+        Console.Write("Informe o ID do produto: ");
+        int id = int.Parse(Console.ReadLine());
+
+        Console.Write("Quantidade a remover: ");
+        int qte = int.Parse(Console.ReadLine());
+
+        using (var conn = new MySqlConnection(connectionString))
+        {
+            conn.Open();
+            // Verifica a quantidade atual
+            string selectSql = "SELECT quantidade FROM produto WHERE id_produto = @id";
+            using (var selectCmd = new MySqlCommand(selectSql, conn))
+            {
+                selectCmd.Parameters.AddWithValue("@id", id);
+                object result = selectCmd.ExecuteScalar();
+
+                if (result == null)
+                {
+                    Console.WriteLine("Produto não encontrado!");
+                    return;
+                }
+
+                int quantidadeAtual = Convert.ToInt32(result);
+                if (qte > quantidadeAtual)
+                {
+                    Console.WriteLine("Erro: quantidade insuficiente em estoque!");
+                    return;
+                }
+            }
+
+            // Atualiza a quantidade
+            string updateSql = "UPDATE produto SET quantidade = quantidade - @qte WHERE id_produto = @id";
+            using (var updateCmd = new MySqlCommand(updateSql, conn))
+            {
+                updateCmd.Parameters.AddWithValue("@qte", qte);
+                updateCmd.Parameters.AddWithValue("@id", id);
+                updateCmd.ExecuteNonQuery();
+            }
+
+            Console.WriteLine("Quantidade atualizada!");
+        }
+    }
+}
